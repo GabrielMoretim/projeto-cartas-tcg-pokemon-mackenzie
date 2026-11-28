@@ -1,7 +1,8 @@
 name: coleta-diaria
 on:
   schedule:
-    - cron: "30 21 * * *"   # 21h30 UTC = 18h30 em Brasília; o TCGCSV atualiza ~20h UTC
+    - cron: "30 21 * * *"
+    - cron: "30 23 * * *"
   workflow_dispatch: {}
 concurrency: coleta-diaria
 jobs:
