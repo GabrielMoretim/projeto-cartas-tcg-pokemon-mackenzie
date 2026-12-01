@@ -1,22 +1,27 @@
-"""Dashboard Streamlit: cinco perguntas em reais (chave para dólar) + desafio da carteira."""
+"""Dashboard Streamlit: cartas Pokémon como ativo de coleção (cinco perguntas + desafio da carteira)."""
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from contextlib import contextmanager  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 import streamlit as st  # noqa: E402
 
+import visual as vz  # noqa: E402
 from tcg import analytics, carteira, config, gold  # noqa: E402
 from tcg.store import get_store  # noqa: E402
 
-st.set_page_config(page_title="Cartas Pokémon como ativo", layout="wide")
+st.set_page_config(page_title="Cartas Pokémon como ativo", page_icon="🃏", layout="wide")
+vz.aplicar()
+
 GID = config.group_id()
-SIGLA = config.COLECOES[GID][1]
+NOME_COMPLETO, SIGLA, _ = config.COLECOES[GID]
+SERIE, _, TITULO = NOME_COMPLETO.partition(": ")
+TITULO = TITULO or NOME_COMPLETO
 
 
 @st.cache_data(show_spinner="Lendo o gold...")
@@ -31,9 +36,9 @@ def dados():
 @st.cache_data(show_spinner="Lendo as carteiras da turma...")
 def carteiras_turma():
     try:
-        store = get_store()
         import duckdb
 
+        store = get_store()
         con = duckdb.connect()
         store.setup_duckdb(con)
         df = con.execute(f"SELECT * FROM read_parquet('{store.uri('gold_turma/carteira/*/carteira.parquet')}', "
@@ -54,154 +59,237 @@ def aba(tab):
             st.error(f"Esta aba não pôde ser calculada: {e}")
 
 
-def pct(s):  # fração -> pontos percentuais, para as colunas formatadas
-    return s * 100
+def mostrar(fig, n_dias=None):
+    if n_dias is not None:
+        vz.eixo_data(fig, n_dias)
+    try:
+        st.plotly_chart(fig, theme=None, width="stretch")
+    except (TypeError, ValueError):  # versões antigas do Streamlit não conhecem width="stretch"
+        st.plotly_chart(fig, theme=None, use_container_width=True)
 
 
-img = st.column_config.ImageColumn("Carta", width="small")
-lnk = st.column_config.LinkColumn("TCGplayer", display_text="abrir")
-
+# ------------------------------------------------------------------ barra lateral
 with st.sidebar:
-    st.title("Cartas como ativo")
-    moeda = st.radio("Moeda", ["Reais (BRL)", "Dólar (USD)"])
+    st.markdown(f'<div class="marca">Cartas como ativo</div><div class="marca-sub">{NOME_COMPLETO}</div>',
+                unsafe_allow_html=True)
+    moeda = st.radio("Moeda", ["Reais (R$)", "Dólar (US$)"])
     brl = moeda.startswith("Reais")
-    taxa = st.radio("Taxa de venda (carteira)", [config.TAXA_VENDA, 0.0],
-                    format_func=lambda x: f"{x:.0%}" if x else "sem taxa")
-    if st.button("Reconstruir gold a partir do lake"):
+    taxa = st.radio("Taxa de venda na carteira", [config.TAXA_VENDA, 0.0],
+                    format_func=lambda x: f"{x:.0%} do marketplace" if x else "sem taxa")
+    if st.button("Atualizar dados do lake"):
         gold.build_gold(get_store(), GID, exportar=False)
         st.cache_data.clear()
         st.rerun()
-    st.caption(f"Coleção: {config.COLECOES[GID][0]} ({SIGLA})")
 
 try:
     fato, cambio = dados()
-except Exception as e:
-    st.error(f"Gold não encontrado ({e}). Rode `python -m tcg rebuild` primeiro.")
+except Exception as e:  # noqa: BLE001
+    st.error(f"Não encontrei o gold ({e}). Rode `python -m tcg rebuild` e recarregue a página.")
     st.stop()
 
-dmin, dmax = fato[fato.group_id == GID].data.min(), fato[fato.group_id == GID].data.max()
-st.caption(f"Série da sua coleção: {dmin:%d/%m/%Y} a {dmax:%d/%m/%Y} · {fato.group_id.nunique()} coleções na turma · "
-           "valores em " + ("R$ pela PTAX de venda (última cotação conhecida)" if brl else "US$"))
-if (dmax - dmin).days < 2:
-    st.warning("Poucos dias de histórico: rankings e índices ainda não dizem nada.")
+own = fato[fato.group_id == GID]
+dmin, dmax = own.data.min(), own.data.max()
+n_dias = int((dmax - dmin).days) + 1
 
-t1, t2, t3, t4, t5, t6, t7 = st.tabs(["1 · Valorização", "2 · Selado × cartas", "3 · Coleções", "4 · Concentração",
-                                      "5 · Risco × retorno", "Desafio da carteira", "Limites do dado"])
+# ------------------------------------------------------------------ indicadores do topo
+cartas_ult = analytics.um_acabamento_por_produto(analytics.so_cartas(own))
+cartas_ult = cartas_ult[cartas_ult.data == cartas_ult.data.max()].dropna(subset=["market_price"])
+top3 = cartas_ult.nlargest(3, "market_price")
 
+valores = analytics._valor_colecao(own, brl)
+cart, comp = None, {}
+try:
+    cart, comp = carteira.calcular(own, cambio, GID, taxa_venda=config.TAXA_VENDA)
+except Exception:  # noqa: BLE001
+    pass
+
+kpis = []
+if not valores.empty:
+    v0, v1 = valores.valor.iloc[0], valores.valor.iloc[-1]
+    kpis.append({"rotulo": "Valor da coleção (1 exemplar de cada carta)", "valor": vz.moeda(v1, brl),
+                 "delta": f"{'▲' if v1 >= v0 else '▼'} {vz.pct(v1 / v0 - 1)} desde {dmin:%d/%m}", "cls": vz.cor(v1 / v0 - 1)})
+cb = cambio[cambio.data >= dmin].dropna(subset=["cotacao_venda"])
+if not cb.empty:
+    c0, c1 = cb.cotacao_venda.iloc[0], cb.cotacao_venda.iloc[-1]
+    kpis.append({"rotulo": "Dólar (PTAX de venda)", "valor": vz.moeda(c1), "cls": vz.cor(c1 / c0 - 1),
+                 "delta": f"{'▲' if c1 >= c0 else '▼'} {vz.pct(c1 / c0 - 1)} desde {cb.data.iloc[0]:%d/%m}"})
+if len(top3):
+    t = top3.iloc[0]
+    kpis.append({"rotulo": "Carta mais valiosa", "valor": vz.moeda(t.market_price_brl if brl else t.market_price, brl),
+                 "delta": t.nome, "cls": "nz"})
+if cart is not None:
+    fim = cart[(cart.taxa_venda == taxa) & (cart.data == cart.data.max())].set_index("carteira").retorno_acumulado
+    melhor = fim.idxmax()
+    kpis.append({"rotulo": "Melhor carteira de R$ 1.000", "valor": vz.CART_NOME[melhor], "cls": vz.cor(fim[melhor]),
+                 "delta": f"{vz.pct(fim[melhor])} em {n_dias} dias"})
+
+nota = (f"A série tem {n_dias} dia(s): os números descrevem o início do período e ainda dizem pouco sobre tendência."
+        if n_dias < 5 else "")
+st.markdown(vz.hero(
+    TITULO, f"{SERIE} · lançada em {config.COLECOES[GID][2]:%d/%m/%Y}",
+    f"Preços do TCGplayer convertidos pela PTAX do dia, de {dmin:%d/%m} a {dmax:%d/%m/%Y}, "
+    f"com {fato.group_id.nunique()} coleções da turma para comparar.",
+    list(top3.image_url), nota), unsafe_allow_html=True)
+if kpis:
+    st.markdown(vz.banda(kpis), unsafe_allow_html=True)
+
+t1, t2, t3, t4, t5, t6, t7 = st.tabs(["Valorização", "Selado × cartas", "Coleções", "Concentração",
+                                      "Risco × retorno", "Carteira de R$ 1.000", "Limites do dado"])
+
+# ------------------------------------------------------------------ 1
 with aba(t1):
-    st.subheader("Quais cartas mais valorizaram e desvalorizaram desde o início da coleta?")
-    st.caption("Só cartas acima de US$ 1 no 1º dia (filtro sempre em dólar). Variação em R$ = carta + câmbio + cruzado.")
+    st.markdown("### Quais cartas mais valorizaram e quais mais desvalorizaram?")
+    st.markdown('<div class="leitura">Só cartas acima de US$ 1 no primeiro dia. Em reais, a variação soma o efeito '
+                'da carta, o do câmbio e o cruzado entre os dois.</div>', unsafe_allow_html=True)
     top, bottom = analytics.pergunta1(fato, GID, brl)
-    cols = ["image_url", "nome", "raridade", "acabamento", "preco_ini_brl", "preco_fim_brl",
-            "variacao_brl", "efeito_carta", "efeito_cambio", "efeito_cruzado", "url"]
-    cfg = {"image_url": img, "url": lnk, **{c: st.column_config.NumberColumn(format="%.1f%%") for c in
-           ["variacao_brl", "efeito_carta", "efeito_cambio", "efeito_cruzado"]},
-           **{c: st.column_config.NumberColumn(format="R$ %.2f") for c in ["preco_ini_brl", "preco_fim_brl"]}}
-    for titulo, t in (("Mais valorizaram", top), ("Mais desvalorizaram", bottom)):
-        st.markdown(f"**{titulo}**")
-        v = t[cols].copy()
-        for c in ["variacao_brl", "efeito_carta", "efeito_cambio", "efeito_cruzado"]:
-            v[c] = pct(v[c])
-        st.dataframe(v, column_config=cfg, hide_index=True, use_container_width=True, row_height=80)
+    st.markdown("#### Maiores altas")
+    st.markdown(vz.galeria_variacao(top.head(10), brl), unsafe_allow_html=True)
+    st.markdown("#### Maiores quedas")
+    st.markdown(vz.galeria_variacao(bottom.head(10), brl), unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ 2
 with aba(t2):
-    st.subheader("O selado guardou valor melhor que as cartas avulsas?")
+    st.markdown("### O selado guardou valor melhor que as cartas avulsas?")
     d = analytics.pergunta2(fato, GID, brl)
     if len(d) < 2:
         st.info("Precisa de pelo menos 2 dias de coleta para montar o índice.")
     elif d.shape[1] < 3:
         st.info("Faltam selados ou cartas de raridade alta nesta coleção (revise RARIDADES_ALTAS).")
     else:
-        st.plotly_chart(px.line(d.melt("data", var_name="Índice", value_name="Base 100"),
-                                x="data", y="Base 100", color="Índice"), use_container_width=True)
+        a, b = d.columns[1], d.columns[2]
+        st.markdown(f'<div class="leitura">Base 100 no primeiro dia. Hoje: {a} em <b>{d[a].iloc[-1]:.1f}</b> e '
+                    f'{b} em <b>{d[b].iloc[-1]:.1f}</b>.</div>', unsafe_allow_html=True)
+        fig = px.line(d.melt("data", var_name="Índice", value_name="Base 100"), x="data", y="Base 100", color="Índice",
+                      color_discrete_map={a: vz.OURO, b: "#9B7BFF"}, markers=True)
+        fig.update_traces(line_width=3)
+        mostrar(fig, n_dias)
 
+# ------------------------------------------------------------------ 3
 with aba(t3):
-    st.subheader("Qual coleção da turma valorizou mais no período?")
+    st.markdown("### Qual coleção da turma valorizou mais no período?")
     v, ptax = analytics.pergunta3(fato, brl)
     if v.empty or v.data.nunique() < 2:
         st.info("Precisa de pelo menos 2 dias na janela comum da turma. "
                 f"Coleções na comparação: {', '.join(sorted(v.sigla.unique())) or 'nenhuma'}.")
     else:
-        fig = px.line(v, x="data", y="indice", color="sigla")
+        ult = v.sort_values("data").groupby("sigla").tail(1).sort_values("indice", ascending=False)
+        ranking = " · ".join(f"<b>{r.sigla}</b> {r.indice - 100:+.1f}%".replace(".", ",") for r in ult.itertuples())
+        st.markdown(f'<div class="leitura">Índice base 100 no primeiro dia em comum. Último valor de cada coleção: {ranking}.</div>',
+                    unsafe_allow_html=True)
+        outras = [s for s in sorted(v.sigla.unique()) if s != SIGLA]
+        mapa = {s: vz.OUTRAS[i % len(vz.OUTRAS)] for i, s in enumerate(outras)}
+        mapa[SIGLA] = vz.OURO
+        fig = px.line(v, x="data", y="indice", color="sigla", color_discrete_map=mapa, markers=True)
+        fig.update_traces(line_width=2)
         fig.update_traces(line_width=5, selector=dict(name=SIGLA))
         if brl:
-            fig.add_trace(go.Scatter(x=ptax.data, y=ptax.indice, name="PTAX", line=dict(color="gray", dash="dot")))
-        fig.update_yaxes(title="Índice (base 100 no 1º dia em comum)")
-        st.plotly_chart(fig, use_container_width=True)
+            fig.add_trace(go.Scatter(x=ptax.data, y=ptax.indice, name="PTAX", line=dict(color="#E8ECFF", dash="dot", width=2)))
+        fig.update_yaxes(title="Índice (base 100)")
+        mostrar(fig, n_dias)
 
+# ------------------------------------------------------------------ 4
 with aba(t4):
-    st.subheader("Onde está concentrado o valor de cada coleção?")
+    st.markdown("### Onde está concentrado o valor de cada coleção?")
     share, n80 = analytics.pergunta4(fato, brl)
-    a, b = st.columns([3, 1])
-    a.plotly_chart(px.bar(share, x="sigla", y="participacao", color="raridade").update_yaxes(tickformat=".0%"),
-                   use_container_width=True)
-    b.markdown("**Cartas que somam 80% do valor**")
-    b.dataframe(n80, hide_index=True)
+    ordem = [r for r in vz.RAR_COR if r in set(share.raridade)] + sorted(set(share.raridade) - set(vz.RAR_COR))
+    fig = px.bar(share, x="sigla", y="participacao", color="raridade", color_discrete_map=vz.RAR_COR,
+                 category_orders={"raridade": ordem})
+    fig.update_layout(barmode="stack", hovermode="closest", bargap=0.35)
+    fig.update_yaxes(tickformat=".0%", title="")
+    fig.update_xaxes(title="")
+    c1, c2 = st.columns([3, 1])
+    with c1:
+        mostrar(fig)
+    with c2:
+        st.markdown("#### Cartas que somam 80% do valor")
+        st.markdown(vz.tabela(["Coleção", "Cartas", "de"],
+                              [[f"<b>{r.sigla}</b>", str(r.cartas_para_80pct), str(r.total_cartas)] for r in n80.itertuples()]),
+                    unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ 5
 with aba(t5):
-    st.subheader("Quais cartas deram mais retorno para o risco?")
+    st.markdown("### Quais cartas deram mais retorno para o risco?")
     r = analytics.pergunta5(fato, brl)
     if r.empty:
-        st.info("Precisa de pelo menos 3 dias na janela comum da turma.")
+        st.info("Precisa de pelo menos 3 dias na janela comum da turma. Quando a série chegar lá, esta aba mostra "
+                "cada carta acima de US$ 5 como um ponto: retorno no eixo vertical, volatilidade diária no horizontal.")
     else:
-        st.plotly_chart(px.scatter(r, x="volatilidade", y="retorno", color="sigla", hover_name="nome",
-                                   hover_data=["raridade"]).update_layout(xaxis_tickformat=".1%",
-                                                                           yaxis_tickformat=".0%"),
-                        use_container_width=True)
+        outras = [s for s in sorted(r.sigla.unique()) if s != SIGLA]
+        mapa = {s: vz.OUTRAS[i % len(vz.OUTRAS)] for i, s in enumerate(outras)}
+        mapa[SIGLA] = vz.OURO
+        fig = px.scatter(r, x="volatilidade", y="retorno", color="sigla", color_discrete_map=mapa, hover_name="nome",
+                         hover_data={"raridade": True, "sigla": False})
+        fig.update_traces(marker=dict(size=10, opacity=0.85, line=dict(width=0)))
+        fig.update_layout(xaxis_tickformat=".1%", yaxis_tickformat=".0%", hovermode="closest")
+        fig.update_xaxes(title="Volatilidade diária")
+        fig.update_yaxes(title="Retorno no período")
+        mostrar(fig)
         sel = st.selectbox("Ver carta", r.sort_values("retorno", ascending=False).nome.unique())
         linha = r[r.nome == sel].iloc[0]
-        c1, c2 = st.columns([1, 3])
-        c1.image(linha.image_url, width=200)
-        c2.markdown(f"**{sel}** · {linha.sigla} · retorno {linha.retorno:.1%} · vol. diária {linha.volatilidade:.2%}  \n"
-                    f"[abrir no TCGplayer]({linha.url})")
+        st.markdown(vz.painel_carta(linha.image_url, sel, [
+            f"{linha.sigla} · {linha.raridade}", f"Retorno no período: {vz.pct(linha.retorno)}",
+            f"Volatilidade diária: {linha.volatilidade * 100:.2f}%".replace(".", ",")], linha.url), unsafe_allow_html=True)
 
+# ------------------------------------------------------------------ carteira
 with aba(t6):
-    st.subheader("R$ 1.000 em cartas e selados × dólar × CDI")
-    own = fato[fato.group_id == GID]
-    try:
-        cart, comp = carteira.calcular(own, cambio, GID, taxa_venda=config.TAXA_VENDA)
-    except Exception as e:
-        raise RuntimeError(f"não foi possível calcular a carteira: {e}") from e
+    st.markdown("### R$ 1.000 em cartas e selados contra dólar e CDI")
+    if cart is None:
+        raise RuntimeError("não foi possível calcular a carteira com os dados atuais")
     c = cart[cart.taxa_venda == taxa]
+    st.markdown('<div class="leitura">Valor de liquidação por dia: o que você receberia em reais se vendesse tudo, '
+                'já descontada a taxa do marketplace e usando a PTAX de compra.</div>', unsafe_allow_html=True)
     if c.data.nunique() < 2:
         st.info("Com 1 dia de coleta ainda não há evolução para desenhar; a tabela abaixo mostra o dia 1.")
     else:
-        st.plotly_chart(px.line(c, x="data", y="valor_brl", color="carteira")
-                        .update_yaxes(title="Valor de liquidação (R$)"), use_container_width=True)
+        fig = px.line(c, x="data", y="valor_brl", color="carteira", color_discrete_map=vz.CART_COR)
+        fig.for_each_trace(lambda t: t.update(name=vz.CART_NOME[t.name], line_width=3 if t.name != "cdi" else 2,
+                                              line_dash="dot" if t.name == "cdi" else "solid"))
+        fig.update_yaxes(title="R$")
+        mostrar(fig, n_dias)
     m = carteira.metricas(cart, taxa)
-    for col in ("retorno_acumulado", "perda_maxima", "excesso_sobre_cdi"):
-        m[col] = m[col] * 100
-    st.dataframe(m, hide_index=True, column_config={
-        c_: st.column_config.NumberColumn(format="%.2f%%") for c_ in ("retorno_acumulado", "perda_maxima", "excesso_sobre_cdi")})
-    if (c.groupby("carteira").preco_carregado.sum() > 0).any():
-        st.caption("Dias com preço carregado = dias em que algum item usou o último preço observado.")
-    with st.expander("Composição das carteiras no 1º dia"):
-        for nome, info in comp.items():
-            st.markdown(f"**{nome}** — {info['regra']} · caixa inicial R$ {info['caixa_inicial']:.2f}")
-            st.dataframe(pd.DataFrame(info["itens"]), hide_index=True)
-    st.markdown("### Placar da turma")
+    st.markdown(vz.tabela(
+        ["Carteira", "Retorno acumulado", "Perda máxima", "Excesso sobre o CDI", "Dias com preço carregado"],
+        [[vz.rotulo_carteira(x.carteira), vz.valor_colorido(x.retorno_acumulado), vz.valor_colorido(x.perda_maxima),
+          vz.valor_colorido(x.excesso_sobre_cdi), str(x.dias_preco_carregado)] for x in m.itertuples()]),
+        unsafe_allow_html=True)
+
+    imagens = {int(p.product_id): (p.image_url, p.url) for p in own.drop_duplicates("product_id").itertuples()}
+    st.markdown("#### O que a carteira comprou no primeiro dia")
+    for chave in ("selado", "cesta_raras", "propria"):
+        info = comp.get(chave)
+        if not info:
+            continue
+        st.markdown(f'**{vz.CART_NOME[chave]}** · {info["regra"]} · sobra em caixa {vz.moeda(info["caixa_inicial"])}')
+        st.markdown(vz.galeria_carteira(info["itens"], imagens), unsafe_allow_html=True)
+
+    st.markdown("#### Placar da turma")
     turma = carteiras_turma()
     if turma is None or turma.empty:
         st.info("Ainda não há carteiras da turma em gold_turma/carteira/.")
     else:
         p = analytics.placar(turma, taxa)
-        k1, k2, k3 = st.columns(3)
-        k1.metric("Selado ganhou do CDI", f"{p['selado_ganhou_do_cdi']} de {p['selado_comparaveis']}")
-        k2.metric("Cesta ganhou do dólar", f"{p['cesta_ganhou_do_dolar']} de {p['cesta_comparaveis']}")
         mp = p["menor_perda_maxima"]
-        k3.metric("Menor perda máxima",
-                  f"{config.COLECOES.get(mp[0], ('', mp[0]))[1]} · {mp[1]}" if mp else "—")
-        st.caption("Contagens só consideram coleções que têm as duas carteiras comparadas. Retornos acumulados em %:")
-        tab = (p["retornos"] * 100).round(2).reset_index()
-        tab.insert(1, "coleção", tab.group_id.map(lambda g: config.COLECOES.get(int(g), ("", str(g)))[1]))
-        st.dataframe(tab, hide_index=True)
+        st.markdown(vz.banda([
+            {"rotulo": "Selado ganhou do CDI", "valor": f"{p['selado_ganhou_do_cdi']} de {p['selado_comparaveis']}"},
+            {"rotulo": "Cesta ganhou do dólar", "valor": f"{p['cesta_ganhou_do_dolar']} de {p['cesta_comparaveis']}"},
+            {"rotulo": "Menor perda máxima",
+             "valor": f"{config.COLECOES.get(mp[0], ('', mp[0]))[1]} · {vz.CART_NOME.get(mp[1], mp[1])}" if mp else "—"},
+            {"rotulo": "Coleções com carteira", "valor": str(p["colecoes"])}]), unsafe_allow_html=True)
+        cols = [k for k in vz.CART_NOME if k in p["retornos"].columns]
+        linhas = [[f"<b>{config.COLECOES.get(int(g), ('', str(g)))[1]}</b>"] +
+                  [vz.valor_colorido(row[k]) if pd.notna(row[k]) else "—" for k in cols]
+                  for g, row in p["retornos"].iterrows()]
+        st.markdown(vz.tabela(["Coleção"] + [vz.CART_NOME[k] for k in cols], linhas), unsafe_allow_html=True)
+        st.caption("Cada carteira conta desde o primeiro dia de coleta da própria coleção; coleções que começaram "
+                   "em dias diferentes não são diretamente comparáveis.")
 
+# ------------------------------------------------------------------ limites
 with aba(t7):
+    st.markdown("### O que este dashboard não diz")
     st.markdown("""
-- O `market_price` do TCGplayer vem de vendas recentes nos EUA, em dólar, sem separar a condição da carta;
-  não inclui frete, taxas nem o preço praticado no Brasil.
-- A PTAX é taxa de referência. Cartão internacional paga outra cotação (spread + IOF).
+- O `market_price` do TCGplayer vem de vendas recentes nos EUA, em dólar, sem separar a condição da carta. Não inclui frete, taxas nem o preço praticado no Brasil.
+- A PTAX é uma taxa de referência. Cartão internacional paga outra cotação, com spread e IOF.
 - O CDI entra sem imposto de renda e sem taxas de corretora.
-- A série tem poucas semanas: descreve o que aconteceu, **não prevê** nem recomenda compra.
+- A série tem poucas semanas: ela descreve o que aconteceu, **não prevê** e não recomenda compra.
 - Dias sem coleta são lacunas explicadas no README; nada é inventado.
 """)
