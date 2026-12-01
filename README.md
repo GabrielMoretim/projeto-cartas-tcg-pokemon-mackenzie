@@ -50,7 +50,6 @@ Para desenvolver sem tocar no lake: `STORE=local` no `.env` (grava em `data/lake
 
 `.github/workflows/coleta\_diaria.yml` roda todo dia às 21h30 UTC (o TCGCSV atualiza \~20h UTC).
 Cadastre em *Settings → Secrets and variables → Actions*: secrets `S3\_ENDPOINT`, `S3\_ACCESS\_KEY`, `S3\_SECRET\_KEY`; variables `GROUP\_ID`, `RESPONSAVEL`.
-Alternativa: serviço *cron* no Railway rodando `python -m tcg daily`.
 
 ## Decisões e rastreabilidade
 
