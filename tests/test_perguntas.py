@@ -58,3 +58,11 @@ def test_pergunta5_vazia_com_menos_de_3_dias():
     g = _grupo(1, "TST")
     g = g[g.data <= DIAS[1]]
     assert analytics.pergunta5(_df(g)).empty
+
+
+def test_colecao_recem_chegada_nao_encolhe_a_janela_da_turma():
+    a = _grupo(1, "AAA")
+    nova = _grupo(2, "NEW", a_partir_de=DIAS[5])  # só 1 dia de coleta
+    v, _ = analytics.pergunta3(_df(a, nova))
+    assert v.data.min() == pd.Timestamp(DIAS[0]) and set(v.sigla) == {"AAA"}
+    assert not analytics.pergunta5(_df(a, nova)).empty

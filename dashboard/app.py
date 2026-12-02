@@ -90,6 +90,10 @@ except Exception as e:  # noqa: BLE001
 own = fato[fato.group_id == GID]
 dmin, dmax = own.data.min(), own.data.max()
 n_dias = int((dmax - dmin).days) + 1
+_dias = fato.groupby("sigla").data.nunique()
+NOVAS = ", ".join(sorted(_dias[_dias < analytics.MIN_DIAS_COMPARACAO].index))
+NOTA_NOVAS = (f'<div class="leitura">Ainda sem histórico para entrar na comparação (menos de '
+              f'{analytics.MIN_DIAS_COMPARACAO} dias de coleta): <b>{NOVAS}</b>.</div>') if NOVAS else ""
 
 # ------------------------------------------------------------------ indicadores do topo
 cartas_ult = analytics.um_acabamento_por_produto(analytics.so_cartas(own))
@@ -168,6 +172,8 @@ with aba(t2):
 with aba(t3):
     st.markdown("### Qual coleção da turma valorizou mais no período?")
     v, ptax = analytics.pergunta3(fato, brl)
+    if NOTA_NOVAS:
+        st.markdown(NOTA_NOVAS, unsafe_allow_html=True)
     if v.empty or v.data.nunique() < 2:
         st.info("Precisa de pelo menos 2 dias na janela comum da turma. "
                 f"Coleções na comparação: {', '.join(sorted(v.sigla.unique())) or 'nenhuma'}.")
@@ -210,6 +216,8 @@ with aba(t4):
 with aba(t5):
     st.markdown("### Quais cartas deram mais retorno para o risco?")
     r = analytics.pergunta5(fato, brl)
+    if NOTA_NOVAS:
+        st.markdown(NOTA_NOVAS, unsafe_allow_html=True)
     if r.empty:
         st.info("Precisa de pelo menos 3 dias na janela comum da turma. Quando a série chegar lá, esta aba mostra "
                 "cada carta acima de US$ 5 como um ponto: retorno no eixo vertical, volatilidade diária no horizontal.")

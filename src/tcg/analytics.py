@@ -35,6 +35,18 @@ def _largo(d: pd.DataFrame, valor: str) -> pd.DataFrame:
     return w.ffill()
 
 
+MIN_DIAS_COMPARACAO = 3
+
+
+def com_historico(df: pd.DataFrame, min_dias: int = MIN_DIAS_COMPARACAO) -> pd.DataFrame:
+    """Só entram nas comparações da turma as coleções com ao menos `min_dias` dias de coleta.
+
+    Sem isso, uma coleção que começou hoje empurra a janela comum para hoje e esvazia a comparação de todos.
+    """
+    n = df.groupby("group_id").data.nunique()
+    return df[df.group_id.isin(n[n >= min_dias].index)]
+
+
 # ---------------------------------------------------------------- pergunta 1
 def pergunta1(df, group_id, brl=True, min_usd=1.0, n=10):
     """Variação em reais entre o 1º e o último dia, decomposta em carta, câmbio e cruzado."""
@@ -94,7 +106,10 @@ def _valor_colecao(df, brl):
 
 def pergunta3(df, brl=True):
     """Valor da coleção (1 exemplar de cada carta) em índice base 100 na janela comum, com a PTAX."""
-    v = _valor_colecao(df, brl)
+    v = _valor_colecao(com_historico(df), brl)
+    if v.empty:
+        return (pd.DataFrame(columns=["data", "group_id", "sigla", "valor", "indice"]),
+                pd.DataFrame(columns=["data", "indice"]))
     base = v.groupby("group_id").data.min().max()  # 1º dia em que todas já tinham coleta
     v = v[v.data >= base].copy()
     v["indice"] = v.groupby("group_id").valor.transform(lambda s: s / s.iloc[0] * 100)
@@ -126,7 +141,7 @@ def pergunta4(df, brl=True, corte=0.8):
 def pergunta5(df, brl=True, min_usd=5.0):
     """Retorno no período x volatilidade diária, para cartas acima de US$ 5 no 1º dia da janela comum."""
     col = _col(brl)
-    d = um_acabamento_por_produto(so_cartas(df))
+    d = um_acabamento_por_produto(so_cartas(com_historico(df)))
     base = d.groupby("group_id").data.min().max()
     linhas = []
     for g, dg in d.groupby("group_id"):
