@@ -13,9 +13,15 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 | **Lacunas na série** | nenhuma até o momento |
 | **Repositório** | https://github.com/GabrielMoretim/projeto-cartas-tcg-pokemon-mackenzie |
 
-<!-- Para mostrar um print do dashboard: salve a imagem em docs/img/dashboard.png e apague as marcas de comentário desta linha.
-![Dashboard](docs/img/dashboard.png)
--->
+## O dashboard
+
+![Visão geral do dashboard](docs/img/visao-geral.png)
+
+| Comparação entre coleções da turma | Desafio da carteira de R$ 1.000 |
+|---|---|
+| ![Comparação entre coleções](docs/img/colecoes.png) | ![Desafio da carteira](docs/img/carteira.png) |
+
+*O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta. Para abrir o seu, veja "Como ver o dashboard" mais abaixo.*
 
 ## O que o projeto responde
 
