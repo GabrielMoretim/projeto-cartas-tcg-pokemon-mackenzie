@@ -196,3 +196,78 @@ def placar(cart: pd.DataFrame, taxa: float = config.TAXA_VENDA) -> dict:
         "menor_perda_maxima": ((int(de_cartas.idxmax()[0]), de_cartas.idxmax()[1]) if len(de_cartas) else None),
         "retornos": p, "perda_maxima": dd,
     }
+
+
+CARTEIRAS_CONTRATO = ("selado", "cesta_raras", "propria", "dolar", "cdi")
+
+
+def _melhor_janela(c: pd.DataFrame, min_dias: int):
+    """Janela [ini, fim] que maximiza (coleções incluídas x dias), com ao menos `min_dias` dias.
+
+    Uma coleção que parou de atualizar, ou que chegou há pouco, não pode esvaziar a comparação de todas.
+    """
+    ini_g = c.groupby("group_id").data.min()
+    fim_g = c.groupby("group_id").data.max()
+    melhor, melhor_score = None, None
+    for ini in sorted(set(ini_g)):
+        for fim in sorted(set(fim_g)):
+            dias = (fim - ini).days + 1
+            if dias < min_dias:
+                continue
+            dentro = [int(g) for g in ini_g[(ini_g <= ini) & (fim_g >= fim)].index]
+            if not dentro:
+                continue
+            score = (len(dentro) * dias, dias)
+            if melhor_score is None or score > melhor_score:
+                melhor, melhor_score = (ini, fim, dentro), score
+    return melhor
+
+
+def placar_janela(cart: pd.DataFrame, taxa: float = config.TAXA_VENDA, comum: bool = True,
+                  min_dias: int = MIN_DIAS_COMPARACAO) -> dict:
+    """Placar da turma. Com `comum=True`, todas as coleções são medidas entre os mesmos dois dias
+    (justo quando começaram em datas diferentes); com `comum=False`, cada uma do próprio 1º ao último dia.
+
+    Coleções com menos de `min_dias` dias de carteira ficam de fora e voltam em `fora`.
+    """
+    c = cart[(cart.taxa_venda == taxa) | cart.carteira.isin(["dolar", "cdi"])]
+    c = c.drop_duplicates(["group_id", "carteira", "data"])
+    ignoradas = sorted(set(c.carteira) - set(CARTEIRAS_CONTRATO))  # nomes fora do contrato (ex.: de colegas)
+    c = c[c.carteira.isin(CARTEIRAS_CONTRATO)]
+    dias = c.groupby("group_id").data.nunique()
+    fora = sorted(dias[dias < min_dias].index)
+    c = c[c.group_id.isin(dias[dias >= min_dias].index)].sort_values("data")
+    vazio = {"retornos": pd.DataFrame(), "perda_maxima": pd.DataFrame(), "janela": None, "fora": fora, "fora_janela": [], "ignoradas": ignoradas, "colecoes": 0,
+             "selado_ganhou_do_cdi": None, "selado_comparaveis": 0, "cesta_ganhou_do_dolar": None,
+             "cesta_comparaveis": 0, "menor_perda_maxima": None}
+    if c.empty:
+        return vazio
+    janela, fora_janela = None, []
+    if comum:
+        escolha = _melhor_janela(c, min_dias)
+        if escolha is None:
+            return vazio
+        ini, fim, dentro = escolha
+        fora_janela = sorted(int(g) for g in set(c.group_id.unique()) - set(dentro))
+        c = c[c.group_id.isin(dentro) & (c.data >= ini) & (c.data <= fim)]
+        janela = (ini, fim)
+    g = c.groupby(["group_id", "carteira"]).valor_brl
+    ret = (g.last() / g.first() - 1).unstack("carteira")
+    c = c.assign(dd=g.transform(lambda s: s / s.cummax() - 1))
+    dd = c.groupby(["group_id", "carteira"]).dd.min().unstack("carteira")
+
+    def vence(a: str, b: str) -> tuple[int | None, int]:
+        if not {a, b} <= set(ret.columns):
+            return None, 0
+        ok = ret[[a, b]].dropna()
+        return int((ok[a] > ok[b]).sum()), len(ok)
+
+    de_cartas = dd.drop(columns=["dolar", "cdi"], errors="ignore").stack()
+    ganha_selado, n1 = vence("selado", "cdi")
+    ganha_cesta, n2 = vence("cesta_raras", "dolar")
+    melhor = de_cartas.idxmax() if len(de_cartas) else None
+    return {"retornos": ret, "perda_maxima": dd, "janela": janela, "fora": fora, "colecoes": int(len(ret)),
+            "fora_janela": fora_janela, "ignoradas": ignoradas,
+            "selado_ganhou_do_cdi": ganha_selado, "selado_comparaveis": n1,
+            "cesta_ganhou_do_dolar": ganha_cesta, "cesta_comparaveis": n2,
+            "menor_perda_maxima": (int(melhor[0]), melhor[1]) if melhor is not None else None}

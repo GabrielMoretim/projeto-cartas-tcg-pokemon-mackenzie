@@ -118,7 +118,7 @@ streamlit run dashboard\app.py
 
 (no Linux ou macOS: `export PYTHONPATH=src` e `streamlit run dashboard/app.py`).
 
-O navegador abre em `http://localhost:8501`. Na **primeira abertura**, clique em **"Atualizar dados do lake"** na barra lateral: ele monta o gold local a partir do lake, só lendo. As abas mostram as cinco perguntas e o desafio da carteira; o seletor da barra lateral alterna reais e dólar e a taxa de venda (15% ou sem taxa).
+O navegador abre em `http://localhost:8501`. Na **primeira abertura**, clique em **"Atualizar dados do lake"** na barra lateral: ele monta o gold local a partir do lake, só lendo. As abas mostram as cinco perguntas, o desafio da carteira e o placar da turma; o seletor da barra lateral alterna reais e dólar e a taxa de venda (15% ou sem taxa).
 
 ## Rodar o pipeline (autor)
 
@@ -144,7 +144,7 @@ A suíte cobre: idempotência e imutabilidade da coleta; contrato e quarentena d
 
 | Documento | Conteúdo |
 |---|---|
-| [`docs/adr/`](docs/adr/) | 10 decisões de arquitetura: modelo estrela, câmbio, carteiras, taxa de venda, carteira própria, preço carregado, bruto imutável, CDI, selados na pergunta 2, boletim da PTAX |
+| [`docs/adr/`](docs/adr/) | 11 decisões de arquitetura: modelo estrela, câmbio, carteiras, taxa de venda, carteira própria, preço carregado, bruto imutável, CDI, selados na pergunta 2, boletim da PTAX, janela de comparação da turma |
 | [`docs/atam.md`](docs/atam.md) | análise de atributos de qualidade e sensibilidade |
 | [`docs/rastreabilidade.md`](docs/rastreabilidade.md) | pergunta → tabela → função → teste → painel |
 | [`specs/`](specs/) | persona, objetivos, especificação, plano e tarefas |
@@ -159,7 +159,7 @@ A PBL foi escolhida depois de comparar os preços reais do TCGCSV em 27/11/2026.
 - O `market_price` do TCGplayer vem de vendas recentes nos EUA, em dólar, sem separar a condição da carta; não inclui frete, taxas nem o preço praticado no Brasil.
 - A PTAX é taxa de referência: cartão internacional paga outra cotação, com spread e IOF. O CDI entra sem imposto de renda.
 - A série tem poucas semanas: ela descreve o que aconteceu, não prevê nem recomenda compra.
-- Cada carteira conta a partir do primeiro dia de coleta da própria coleção; coleções que começaram em dias diferentes não são diretamente comparáveis. A comparação entre coleções usa a janela comum (pergunta 3).
+- Cada carteira conta a partir do primeiro dia de coleta da própria coleção; coleções que começaram em dias diferentes não são diretamente comparáveis. No placar da turma, a comparação padrão mede todas as coleções na mesma janela (ADR 0011); a pergunta 3 também usa janela comum.
 - Na regra literal da cesta de raras (R$ 100 por carta, unidades inteiras), as cartas mais caras não são compradas e o valor fica em caixa; ver o ADR 0003.
 
 ## Estrutura do repositório

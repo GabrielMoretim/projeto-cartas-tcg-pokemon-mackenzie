@@ -90,6 +90,7 @@ except Exception as e:  # noqa: BLE001
 own = fato[fato.group_id == GID]
 dmin, dmax = own.data.min(), own.data.max()
 n_dias = int((dmax - dmin).days) + 1
+SIGLAS = {int(g): s for g, s in fato.drop_duplicates("group_id")[["group_id", "sigla"]].itertuples(index=False)}
 _dias = fato.groupby("sigla").data.nunique()
 NOVAS = ", ".join(sorted(_dias[_dias < analytics.MIN_DIAS_COMPARACAO].index))
 NOTA_NOVAS = (f'<div class="leitura">Ainda sem histórico para entrar na comparação (menos de '
@@ -137,8 +138,8 @@ st.markdown(vz.hero(
 if kpis:
     st.markdown(vz.banda(kpis), unsafe_allow_html=True)
 
-t1, t2, t3, t4, t5, t6, t7 = st.tabs(["Valorização", "Selado × cartas", "Coleções", "Concentração",
-                                      "Risco × retorno", "Carteira de R$ 1.000", "Limites do dado"])
+t1, t2, t3, t4, t5, t6, t7, t8 = st.tabs(["Valorização", "Selado × cartas", "Coleções", "Concentração",
+                                      "Risco × retorno", "Carteira de R$ 1.000", "Placar da turma", "Limites do dado"])
 
 # ------------------------------------------------------------------ 1
 with aba(t1):
@@ -270,29 +271,106 @@ with aba(t6):
         st.markdown(f'**{vz.CART_NOME[chave]}** · {info["regra"]} · sobra em caixa {vz.moeda(info["caixa_inicial"])}')
         st.markdown(vz.galeria_carteira(info["itens"], imagens), unsafe_allow_html=True)
 
-    st.markdown("#### Placar da turma")
+
+# ------------------------------------------------------------------ placar da turma
+with aba(t7):
+    st.markdown("### Placar da turma")
     turma = carteiras_turma()
     if turma is None or turma.empty:
         st.info("Ainda não há carteiras da turma em gold_turma/carteira/.")
     else:
-        p = analytics.placar(turma, taxa)
-        mp = p["menor_perda_maxima"]
-        st.markdown(vz.banda([
-            {"rotulo": "Selado ganhou do CDI", "valor": f"{p['selado_ganhou_do_cdi']} de {p['selado_comparaveis']}"},
-            {"rotulo": "Cesta ganhou do dólar", "valor": f"{p['cesta_ganhou_do_dolar']} de {p['cesta_comparaveis']}"},
-            {"rotulo": "Menor perda máxima",
-             "valor": f"{config.COLECOES.get(mp[0], ('', mp[0]))[1]} · {vz.CART_NOME.get(mp[1], mp[1])}" if mp else "—"},
-            {"rotulo": "Coleções com carteira", "valor": str(p["colecoes"])}]), unsafe_allow_html=True)
-        cols = [k for k in vz.CART_NOME if k in p["retornos"].columns]
-        linhas = [[f"<b>{config.COLECOES.get(int(g), ('', str(g)))[1]}</b>"] +
-                  [vz.valor_colorido(row[k]) if pd.notna(row[k]) else "—" for k in cols]
-                  for g, row in p["retornos"].iterrows()]
-        st.markdown(vz.tabela(["Coleção"] + [vz.CART_NOME[k] for k in cols], linhas), unsafe_allow_html=True)
-        st.caption("Cada carteira conta desde o primeiro dia de coleta da própria coleção; coleções que começaram "
-                   "em dias diferentes não são diretamente comparáveis.")
+        modo = st.radio("Como comparar", ["Mesma janela para todas as coleções", "Desde o início de cada coleção"],
+                        horizontal=True)
+        p = analytics.placar_janela(turma, taxa, comum=modo.startswith("Mesma"))
+        ret = p["retornos"]
+
+        def sig(g):
+            return SIGLAS.get(int(g)) or config.COLECOES.get(int(g), ("", f"#{int(g)}"))[1]
+
+        def rotulo(g):
+            return sig(g) + (" (você)" if int(g) == GID else "")
+
+        def contagem(a, b):
+            return f"{a} de {b}" if a is not None else "—"
+
+        if p["fora"]:
+            st.markdown(f'<div class="leitura">Ainda sem histórico para entrar (menos de {analytics.MIN_DIAS_COMPARACAO} '
+                        f'dias de carteira): <b>{", ".join(sig(g) for g in p["fora"])}</b>.</div>', unsafe_allow_html=True)
+        if ret.empty:
+            st.info("Ainda não há uma janela de pelo menos 3 dias que as coleções tenham em comum. Tente a opção de comparar desde o início de cada coleção.")
+        else:
+            mp = p["menor_perda_maxima"]
+            st.markdown(vz.banda([
+                {"rotulo": "Selado ganhou do CDI", "valor": contagem(p["selado_ganhou_do_cdi"], p["selado_comparaveis"])},
+                {"rotulo": "Cesta ganhou do dólar", "valor": contagem(p["cesta_ganhou_do_dolar"], p["cesta_comparaveis"])},
+                {"rotulo": "Menor perda máxima", "valor": sig(mp[0]) if mp else "—",
+                 "delta": vz.CART_NOME.get(mp[1], mp[1]) if mp else ""},
+                {"rotulo": "Coleções comparadas", "valor": str(p["colecoes"])}]), unsafe_allow_html=True)
+            if p["janela"]:
+                ini, fim = p["janela"]
+                st.markdown(f'<div class="leitura">Todas as coleções medidas entre <b>{ini:%d/%m}</b> e <b>{fim:%d/%m}</b>, '
+                            f'a partir do valor de liquidação de cada carteira em {ini:%d/%m}.</div>', unsafe_allow_html=True)
+                if p["fora_janela"]:
+                    st.markdown(f'<div class="leitura">Ficaram fora desta janela (começaram depois ou pararam de '
+                                f'atualizar antes): <b>{", ".join(sig(g) for g in p["fora_janela"])}</b>.</div>',
+                                unsafe_allow_html=True)
+            else:
+                st.markdown('<div class="leitura">Cada coleção é medida do próprio primeiro dia até o último. Quem começou '
+                            'em dias diferentes não é diretamente comparável: prefira a mesma janela.</div>',
+                            unsafe_allow_html=True)
+
+            if p["ignoradas"]:
+                st.caption("Nomes de carteira fora do contrato foram ignorados: " + ", ".join(p["ignoradas"]) + ".")
+            cols = [k for k in vz.CART_NOME if k in ret.columns]
+            cartas = [k for k in ("selado", "cesta_raras", "propria") if k in ret.columns]
+            ordem_ids = list(ret[cartas].max(axis=1).sort_values(ascending=False).index) if cartas else list(ret.index)
+            ordem = [rotulo(g) for g in ordem_ids]
+
+            longo = ret.reset_index().melt(id_vars="group_id", var_name="carteira", value_name="retorno").dropna()
+            longo["colecao"] = longo.group_id.map(rotulo)
+            fig = px.bar(longo, x="colecao", y="retorno", color="carteira", barmode="group",
+                         color_discrete_map=vz.CART_COR,
+                         category_orders={"colecao": ordem, "carteira": list(vz.CART_NOME)})
+            fig.for_each_trace(lambda t: t.update(name=vz.CART_NOME.get(t.name, t.name)))
+            fig.update_traces(hovertemplate="<b>%{x}</b><br>%{y:.2%}<extra>%{fullData.name}</extra>")
+            fig.update_layout(hovermode="closest", bargap=0.25, legend_title_text="")
+            fig.update_yaxes(tickformat=".1%", title="Retorno no período")
+            fig.update_xaxes(title="")
+            mostrar(fig)
+
+            st.markdown("#### Retorno acumulado")
+            st.markdown(vz.tabela(
+                ["Coleção"] + [vz.CART_NOME[k] for k in cols],
+                [[f"<b>{rotulo(g)}</b>"] + [vz.valor_colorido(ret.loc[g, k]) if pd.notna(ret.loc[g, k]) else "—"
+                                            for k in cols] for g in ordem_ids]), unsafe_allow_html=True)
+
+            def vence(a, b):
+                if pd.isna(a) or pd.isna(b):
+                    return "—"
+                if abs(a - b) < 1e-6:
+                    return '<span class="nz" title="igual: a carteira ficou em caixa">＝</span>'
+                return '<span class="up">✔</span>' if a > b else '<span class="dn">✘</span>'
+
+            pares = [("selado", "cdi", "Selado × CDI"), ("cesta_raras", "dolar", "Cesta × dólar"),
+                     ("propria", "cdi", "Própria × CDI"), ("propria", "dolar", "Própria × dólar")]
+            pares = [x for x in pares if x[0] in ret.columns and x[1] in ret.columns]
+            st.markdown("#### Quem ganhou de quem")
+            st.markdown(vz.tabela(
+                ["Coleção"] + [x[2] for x in pares],
+                [[f"<b>{rotulo(g)}</b>"] + [vence(ret.loc[g, a], ret.loc[g, b]) for a, b, _ in pares]
+                 for g in ordem_ids]), unsafe_allow_html=True)
+            st.caption("✔ ganhou · ✘ perdeu · ＝ empate: a carteira ficou toda em caixa, o que acontece quando a "
+                       "unidade inteira não cabe no orçamento.")
+
+            dd = p["perda_maxima"]
+            st.markdown("#### Perda máxima no período")
+            st.markdown(vz.tabela(
+                ["Coleção"] + [vz.CART_NOME[k] for k in cols],
+                [[f"<b>{rotulo(g)}</b>"] + [vz.valor_colorido(dd.loc[g, k]) if pd.notna(dd.loc[g, k]) else "—"
+                                            for k in cols] for g in ordem_ids]), unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ limites
-with aba(t7):
+with aba(t8):
     st.markdown("### O que este dashboard não diz")
     st.markdown("""
 - O `market_price` do TCGplayer vem de vendas recentes nos EUA, em dólar, sem separar a condição da carta. Não inclui frete, taxas nem o preço praticado no Brasil.
