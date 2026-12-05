@@ -281,7 +281,7 @@ with aba(t7):
     else:
         modo = st.radio("Como comparar", ["Mesma janela para todas as coleções", "Desde o início de cada coleção"],
                         horizontal=True)
-        p = analytics.placar_janela(turma, taxa, comum=modo.startswith("Mesma"))
+        p = analytics.placar_janela(turma, taxa, comum=modo.startswith("Mesma"), preferir=GID)
         ret = p["retornos"]
 
         def sig(g):

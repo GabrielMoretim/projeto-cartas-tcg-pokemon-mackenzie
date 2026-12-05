@@ -201,8 +201,10 @@ def placar(cart: pd.DataFrame, taxa: float = config.TAXA_VENDA) -> dict:
 CARTEIRAS_CONTRATO = ("selado", "cesta_raras", "propria", "dolar", "cdi")
 
 
-def _melhor_janela(c: pd.DataFrame, min_dias: int):
+def _melhor_janela(c: pd.DataFrame, min_dias: int, preferir: int | None = None):
     """Janela [ini, fim] que maximiza (coleções incluídas x dias), com ao menos `min_dias` dias.
+
+    Têm prioridade as janelas que incluem a coleção `preferir` (a de quem está olhando o dashboard).
 
     Uma coleção que parou de atualizar, ou que chegou há pouco, não pode esvaziar a comparação de todas.
     """
@@ -217,14 +219,14 @@ def _melhor_janela(c: pd.DataFrame, min_dias: int):
             dentro = [int(g) for g in ini_g[(ini_g <= ini) & (fim_g >= fim)].index]
             if not dentro:
                 continue
-            score = (len(dentro) * dias, dias)
+            score = (preferir in dentro, len(dentro) * dias, dias)
             if melhor_score is None or score > melhor_score:
                 melhor, melhor_score = (ini, fim, dentro), score
     return melhor
 
 
 def placar_janela(cart: pd.DataFrame, taxa: float = config.TAXA_VENDA, comum: bool = True,
-                  min_dias: int = MIN_DIAS_COMPARACAO) -> dict:
+                  min_dias: int = MIN_DIAS_COMPARACAO, preferir: int | None = None) -> dict:
     """Placar da turma. Com `comum=True`, todas as coleções são medidas entre os mesmos dois dias
     (justo quando começaram em datas diferentes); com `comum=False`, cada uma do próprio 1º ao último dia.
 
@@ -244,7 +246,7 @@ def placar_janela(cart: pd.DataFrame, taxa: float = config.TAXA_VENDA, comum: bo
         return vazio
     janela, fora_janela = None, []
     if comum:
-        escolha = _melhor_janela(c, min_dias)
+        escolha = _melhor_janela(c, min_dias, preferir)
         if escolha is None:
             return vazio
         ini, fim, dentro = escolha

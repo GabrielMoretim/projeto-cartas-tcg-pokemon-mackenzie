@@ -120,3 +120,14 @@ def test_placar_janela_ignora_carteira_fora_do_contrato():
     extra = a[a.carteira == "propria"].assign(carteira="PPP")
     p = analytics.placar_janela(pd.concat([a, extra]), taxa=0.15)
     assert p["ignoradas"] == ["PPP"] and "PPP" not in p["retornos"].columns
+
+
+def test_placar_janela_prioriza_a_colecao_do_aluno():
+    # três coleções antigas dão a maior área (15 dias x 3); a do aluno começou depois e precisa entrar
+    antigas = [_serie(g, "2026-11-17", [1000 + k for k in range(15)]) for g in (1, 2, 3)]  # 17/11 a 01/12
+    aluno = _serie(9, "2026-11-26", [1000 + k for k in range(8)])  # 26/11 a 03/12
+    cart = pd.concat(antigas + [aluno])
+    sem = analytics.placar_janela(cart, taxa=0.15)
+    assert 9 in sem["fora_janela"]  # sem prioridade o aluno fica de fora, como no placar de 03/12
+    com = analytics.placar_janela(cart, taxa=0.15, preferir=9)
+    assert 9 in com["retornos"].index and com["janela"] is not None
