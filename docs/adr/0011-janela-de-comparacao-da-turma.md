@@ -6,7 +6,7 @@
 
 **Decisão:**
 1. Só entram nas comparações da turma coleções com pelo menos 3 dias de dados (`MIN_DIAS_COMPARACAO`).
-2. A janela comum é a que maximiza coleções incluídas multiplicadas pelos dias, com no mínimo 3 dias, dando prioridade às janelas que incluem a coleção do próprio aluno. Coleções que ficam fora (começaram depois ou pararam antes) são listadas na tela.
+2. A janela comum é a que maximiza coleções incluídas multiplicadas pelos dias, com no mínimo 3 dias, dando prioridade às janelas que incluem a coleção do próprio aluno. Coleções que ficam fora da janela (começaram depois ou pararam antes) são listadas no placar. O aviso sobre coleções com menos de 3 dias foi retirado das telas para não poluí-las, mas a regra continua valendo.
 3. O placar oferece também o modo "desde o início de cada coleção", com o aviso de que os períodos diferem.
 4. Nomes de carteira fora do contrato (`selado`, `cesta_raras`, `propria`, `dolar`, `cdi`) são ignorados e listados.
 5. A sigla de cada coleção vem dos dados do lake (`dim_colecao`), e não da tabela fixa do projeto.

@@ -91,10 +91,6 @@ own = fato[fato.group_id == GID]
 dmin, dmax = own.data.min(), own.data.max()
 n_dias = int((dmax - dmin).days) + 1
 SIGLAS = {int(g): s for g, s in fato.drop_duplicates("group_id")[["group_id", "sigla"]].itertuples(index=False)}
-_dias = fato.groupby("sigla").data.nunique()
-NOVAS = ", ".join(sorted(_dias[_dias < analytics.MIN_DIAS_COMPARACAO].index))
-NOTA_NOVAS = (f'<div class="leitura">Ainda sem histórico para entrar na comparação (menos de '
-              f'{analytics.MIN_DIAS_COMPARACAO} dias de coleta): <b>{NOVAS}</b>.</div>') if NOVAS else ""
 
 # ------------------------------------------------------------------ indicadores do topo
 cartas_ult = analytics.um_acabamento_por_produto(analytics.so_cartas(own))
@@ -173,8 +169,6 @@ with aba(t2):
 with aba(t3):
     st.markdown("### Qual coleção da turma valorizou mais no período?")
     v, ptax = analytics.pergunta3(fato, brl)
-    if NOTA_NOVAS:
-        st.markdown(NOTA_NOVAS, unsafe_allow_html=True)
     if v.empty or v.data.nunique() < 2:
         st.info("Precisa de pelo menos 2 dias na janela comum da turma. "
                 f"Coleções na comparação: {', '.join(sorted(v.sigla.unique())) or 'nenhuma'}.")
@@ -217,8 +211,6 @@ with aba(t4):
 with aba(t5):
     st.markdown("### Quais cartas deram mais retorno para o risco?")
     r = analytics.pergunta5(fato, brl)
-    if NOTA_NOVAS:
-        st.markdown(NOTA_NOVAS, unsafe_allow_html=True)
     if r.empty:
         st.info("Precisa de pelo menos 3 dias na janela comum da turma. Quando a série chegar lá, esta aba mostra "
                 "cada carta acima de US$ 5 como um ponto: retorno no eixo vertical, volatilidade diária no horizontal.")
@@ -293,9 +285,6 @@ with aba(t7):
         def contagem(a, b):
             return f"{a} de {b}" if a is not None else "—"
 
-        if p["fora"]:
-            st.markdown(f'<div class="leitura">Ainda sem histórico para entrar (menos de {analytics.MIN_DIAS_COMPARACAO} '
-                        f'dias de carteira): <b>{", ".join(sig(g) for g in p["fora"])}</b>.</div>', unsafe_allow_html=True)
         if ret.empty:
             st.info("Ainda não há uma janela de pelo menos 3 dias que as coleções tenham em comum. Tente a opção de comparar desde o início de cada coleção.")
         else:
@@ -307,9 +296,6 @@ with aba(t7):
                  "delta": vz.CART_NOME.get(mp[1], mp[1]) if mp else ""},
                 {"rotulo": "Coleções comparadas", "valor": str(p["colecoes"])}]), unsafe_allow_html=True)
             if p["janela"]:
-                ini, fim = p["janela"]
-                st.markdown(f'<div class="leitura">Todas as coleções medidas entre <b>{ini:%d/%m}</b> e <b>{fim:%d/%m}</b>, '
-                            f'a partir do valor de liquidação de cada carteira em {ini:%d/%m}.</div>', unsafe_allow_html=True)
                 if p["fora_janela"]:
                     st.markdown(f'<div class="leitura">Ficaram fora desta janela (começaram depois ou pararam de '
                                 f'atualizar antes): <b>{", ".join(sig(g) for g in p["fora_janela"])}</b>.</div>',
