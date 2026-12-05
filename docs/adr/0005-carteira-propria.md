@@ -1,4 +1,4 @@
-# # ADR 0005 — Carteira `propria`
+# ADR 0005 — Carteira `propria`
 
 # 
 
