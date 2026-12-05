@@ -1,12 +1,12 @@
-# \# ADR 0005 — Carteira `propria`
+# # ADR 0005 — Carteira `propria`
 
 # 
 
-# \*\*Status:\*\* aceito. Este commit é anterior ao primeiro cálculo oficial da carteira no data lake.
+# **Status:** aceito. Este commit é anterior ao primeiro cálculo oficial da carteira no data lake.
 
 # 
 
-# \*\*Regra (implementada em `montar\\\_propria`):\*\*
+# **Regra (implementada em `montar_propria`):**
 
 # \- 50% (R$ 500) em uma Elite Trainer Box: a mais barata com preço no 1º dia; se não houver, o selado mais barato com preço.
 
@@ -18,15 +18,15 @@
 
 # 
 
-# \*\*Hipótese:\*\* cartas de raridade alta com preço de entrada baixo tendem a ter mais liquidez que as mais caras, e a ETB diversifica com um selado. É uma hipótese a testar, não uma recomendação.
+# **Hipótese:** cartas de raridade alta com preço de entrada baixo tendem a ter mais liquidez que as mais caras, e a ETB diversifica com um selado. É uma hipótese a testar, não uma recomendação.
 
 # 
 
-# \*\*Limitação:\*\* série curta (poucas semanas) e preço de venda dos EUA; o resultado descreve o período, não prevê.
+# **Limitação:** série curta (poucas semanas) e preço de venda dos EUA; o resultado descreve o período, não prevê.
 
 
 
-\## Nota de transparência (ordem dos eventos)
+## Nota de transparência (ordem dos eventos)
 
 
 
@@ -34,9 +34,9 @@
 
 2\. Depois disso, aceitei a regra sem alterá-la e commitei este ADR (commit 9560de7; a data e a hora constam no histórico do Git).
 
-3\. O primeiro cálculo oficial da carteira, gravado em `gold\_turma/carteira/group\_id=24688/`, aconteceu depois desse commit.
+3\. O primeiro cálculo oficial da carteira, gravado em `gold_turma/carteira/group_id=24688/`, aconteceu depois desse commit.
 
 
 
-A regra não foi ajustada com base em resultado de retorno. Registro a ordem acima para que quem avalia possa conferir o que é verificável: a data do commit no histórico do Git e o conteúdo do código de `montar\_propria`.
+A regra não foi ajustada com base em resultado de retorno. Registro a ordem acima para que quem avalia possa conferir o que é verificável: a data do commit no histórico do Git e o conteúdo do código de `montar_propria`.
 
