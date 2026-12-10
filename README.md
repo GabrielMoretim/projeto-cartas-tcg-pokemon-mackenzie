@@ -9,7 +9,7 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 | **Aluno** | Gabriel Moretim |
 | **Disciplina** | Data Collection and Storage, MBA em Engenharia de Dados (Mackenzie) |
 | **Coleção escolhida** | ME05: Pitch Black (PBL), groupId 24688, lançada em 17/07/2026 |
-| **Série de preços** | coleta diária desde 26/11/2026 |
+| **Série de preços** | coleta diária de 26/11/2026 a 10/12/2026 (15 dias) |
 | **Lacunas na série** | nenhuma até o momento |
 | **Repositório** | https://github.com/GabrielMoretim/projeto-cartas-tcg-pokemon-mackenzie |
 
