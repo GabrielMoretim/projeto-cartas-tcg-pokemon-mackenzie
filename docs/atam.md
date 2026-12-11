@@ -23,17 +23,17 @@ Análise dos compromissos de arquitetura do pipeline que trata cartas Pokémon c
 Esta seção é gerada por `python scripts/gerar_atam.py` a partir do gold local da coleção PBL. Os números mudam a cada dia de coleta, e as frases são calculadas a partir deles.
 
 <!-- resultados:inicio -->
-Dados até 06/12/2026 (11 dias de série, desde 26/11/2026). Taxa de venda testada: 15%.
+Dados até 10/12/2026 (15 dias de série, desde 26/11/2026). Taxa de venda testada: 15%.
 
 | Carteira | Retorno com taxa de 15% | Retorno sem taxa | Efeito da taxa | Perda máxima (com taxa) | Excesso sobre o CDI (com taxa) |
 |---|---|---|---|---|---|
-| Booster box | −14,13% | +0,38% | +14,51 p.p. | −4,59% | −14,39 p.p. |
-| Cesta de raras | −3,23% | +1,41% | +4,64 p.p. | −0,77% | −3,48 p.p. |
-| Carteira própria | −9,61% | +2,70% | +12,31 p.p. | −4,86% | −9,87 p.p. |
-| Dólar parado | −0,90% | −0,90% | +0,00 p.p. | −3,51% | −1,16 p.p. |
-| CDI | +0,25% | +0,25% | +0,00 p.p. | 0,00% | +0,00 p.p. |
+| Booster box | −10,19% | +5,01% | +15,20 p.p. | −4,59% | −10,65 p.p. |
+| Cesta de raras | −3,61% | +0,94% | +4,55 p.p. | −0,98% | −4,07 p.p. |
+| Carteira própria | −10,66% | +1,46% | +12,12 p.p. | −4,86% | −11,11 p.p. |
+| Dólar parado | −0,19% | −0,19% | +0,00 p.p. | −3,51% | −0,65 p.p. |
+| CDI | +0,46% | +0,46% | +0,00 p.p. | 0,00% | +0,00 p.p. |
 
-- Com taxa de 15%, a carteira de maior retorno foi **CDI** (+0,25%); sem taxa, foi **Carteira própria** (+2,70%). A conclusão **muda** quando a taxa é retirada.
+- Com taxa de 15%, a carteira de maior retorno foi **CDI** (+0,46%); sem taxa, foi **Booster box** (+5,01%). A conclusão **muda** quando a taxa é retirada.
 - Das 3 carteiras de ativos, superaram o CDI 0 com taxa e 3 sem taxa; superaram o dólar parado 0 com taxa e 3 sem taxa.
 - Parte do capital que ficou em caixa no dia 1, rendendo CDI: Booster box 4%; Cesta de raras 70%; Carteira própria 21%.
 - A cesta de raras não comprou 6 das 10 cartas de maior preço, porque a unidade inteira custa mais que os R$ 100 reservados para cada uma (ADR 0003).
@@ -44,7 +44,7 @@ Dados até 06/12/2026 (11 dias de série, desde 26/11/2026). Taxa de venda testa
 - A série é curta (começa em 26/11/2026) e descreve o período, sem prever nem recomendar compra.
 - O `market_price` do TCGplayer vem de vendas recentes nos EUA, em dólar, sem separar a condição da carta, e não inclui frete, taxas nem o preço praticado no Brasil.
 - A PTAX é taxa de referência: o cartão internacional paga outra cotação, com spread e IOF. O CDI entra sem imposto de renda.
-- A taxa de venda de 15% é uma hipótese; a seção 2 mostra o resultado com e sem ela.
+- A taxa de venda de 15% é uma hipótese e é cobrada uma única vez, na liquidação. Em uma série de poucas semanas ela domina o resultado (a seção 2 mostra o efeito em pontos percentuais), então a conclusão sobre as carteiras de ativos depende dela.
 - As carteiras compram só no primeiro dia, em unidades inteiras, e não são rebalanceadas.
 - Cada carteira conta a partir do primeiro dia de coleta da própria coleção; o placar da turma compara na mesma janela (ADR 0011).
 
