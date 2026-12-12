@@ -13,7 +13,7 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 | **Lacunas na série** | nenhuma até o momento |
 | **Repositório** | https://github.com/GabrielMoretim/projeto-cartas-tcg-pokemon-mackenzie |
 
-## O dashboard
+## Demonstrativo do dashboard
 
 ![Visão geral do dashboard](docs/img/visao-geral.png)
 
