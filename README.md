@@ -148,7 +148,7 @@ A suíte cobre: idempotência e imutabilidade da coleta; contrato e quarentena d
 | [`docs/atam.md`](docs/atam.md) | análise de atributos de qualidade e sensibilidade |
 | [`docs/rastreabilidade.md`](docs/rastreabilidade.md) | pergunta → tabela → função → teste → painel |
 | [`specs/`](specs/) | persona, objetivos, especificação, plano e tarefas |
-| [`docs/prompts/`](docs/prompts/) | histórico dos prompts usados com o assistente de IA |
+| [`docs/prompts.md`](docs/prompts.md) | histórico dos prompts usados com o assistente de IA |
 
 ## Por que esta coleção
 
