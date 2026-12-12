@@ -8,7 +8,7 @@ import plotly.io as pio
 
 PALETA = ["#5CE1E6", "#9B7BFF", "#FF7AC6", "#FFD166", "#3EE6B0", "#FF9F6B", "#7C9CFF"]
 OURO, UP, DN, MUTED = "#FFD166", "#3EE6B0", "#FF6B8A", "#8B94BF"
-OUTRAS = [c for c in PALETA if c != OURO]  # cores das coleções dos colegas (o ouro é só a sua)
+OUTRAS = [c for c in PALETA if c != OURO]  # cores das coleções dos colegas (o ouro é só a minha)
 
 CART_COR = {"selado": "#FFD166", "cesta_raras": "#9B7BFF", "propria": "#FF7AC6", "dolar": "#5CE1E6", "cdi": "#8B94BF"}
 CART_NOME = {"selado": "Booster box", "cesta_raras": "Cesta de raras", "propria": "Carteira própria",
