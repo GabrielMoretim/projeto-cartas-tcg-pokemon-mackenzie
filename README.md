@@ -20,7 +20,7 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 |---|---|
 | ![Comparação entre coleções](docs/img/colecoes.png) | ![Desafio da carteira](docs/img/carteira.png) |
 
-*O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta. Para abrir o seu, veja "Como ver o dashboard" mais abaixo.*
+*O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta.
 
 ## O que o projeto responde
 
@@ -82,42 +82,6 @@ Escolhas de projeto que mais pesam no resultado:
 - **Câmbio:** cada preço usa a última PTAX de fechamento conhecida, nunca uma posterior. Fim de semana e feriado usam a cotação do dia útil anterior (ADR 0002).
 - **Preço ausente é nulo, não zero.** Só na avaliação da carteira o último preço observado é carregado, e esses dias são contados e exibidos (ADR 0006).
 - **Reconstrução com um comando:** silver, gold e carteira saem do bruto com `python -m tcg rebuild`.
-
-## Como ver o dashboard
-
-O dashboard lê os dados do data lake da turma, então precisa das credenciais dele (a senha está na página do projeto da disciplina). Pré-requisitos: Python 3.11 ou superior e Git.
-
-**Windows (Prompt de Comando):**
-
-```
-git clone https://github.com/GabrielMoretim/projeto-cartas-tcg-pokemon-mackenzie.git
-cd projeto-cartas-tcg-pokemon-mackenzie
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-```
-
-**Linux ou macOS:**
-
-```bash
-git clone https://github.com/GabrielMoretim/projeto-cartas-tcg-pokemon-mackenzie.git
-cd projeto-cartas-tcg-pokemon-mackenzie
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-Abra o arquivo `.env` e preencha só `S3_SECRET_KEY` com a senha da turma (o restante já está configurado para a coleção PBL). Depois:
-
-```
-set PYTHONPATH=src
-streamlit run dashboard\app.py
-```
-
-(no Linux ou macOS: `export PYTHONPATH=src` e `streamlit run dashboard/app.py`).
-
-O navegador abre em `http://localhost:8501`. Na **primeira abertura**, clique em **"Atualizar dados do lake"** na barra lateral: ele monta o gold local a partir do lake, só lendo. As abas mostram as cinco perguntas, o desafio da carteira e o placar da turma; o seletor da barra lateral alterna reais e dólar e a taxa de venda (15% ou sem taxa).
 
 ## Rodar o pipeline (autor)
 
