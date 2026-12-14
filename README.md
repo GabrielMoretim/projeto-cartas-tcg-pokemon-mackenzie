@@ -22,7 +22,7 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 
 *O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta.*
 
-[Assista ao vídeo de demonstração do dashboard](docs/img/demo-dashboard.mp4)
+[Assista ao vídeo de demonstração do dashboard](docs/img/Projeto_Cartas_Pokemon.mp4)
 
 ## O que o projeto responde
 
