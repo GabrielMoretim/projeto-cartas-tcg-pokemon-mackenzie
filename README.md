@@ -20,7 +20,7 @@ Pipeline de dados diário que trata cartas e produtos selados de Pokémon TCG co
 |---|---|
 | ![Comparação entre coleções](docs/img/colecoes.png) | ![Desafio da carteira](docs/img/carteira.png) |
 
-*O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta.
+*O dashboard lê o data lake em tempo real, então os números mudam a cada dia de coleta.*
 
 ## O que o projeto responde
 
